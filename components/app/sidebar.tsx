@@ -54,8 +54,6 @@ export function Sidebar() {
           <NavLink href="/favorites" label="Favorites" />
           <NavLink href="/profile" label="Profile" />
         </nav>
-        <Separator className="bg-sidebar-border" />
-        <div className="p-3 text-xs text-sidebar-foreground/50">v0 demo</div>
       </div>
     </aside>
   )

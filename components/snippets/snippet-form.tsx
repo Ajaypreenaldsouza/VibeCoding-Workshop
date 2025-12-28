@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { detectLanguage } from "@/lib/language-detector"
 
 export type SnippetFormData = {
   title: string
@@ -14,7 +15,25 @@ export type SnippetFormData = {
   code: string
 }
 
-const LANGUAGES = ["JavaScript", "TypeScript", "Python", "Go", "Rust", "SQL", "Bash"]
+const LANGUAGES = [
+  "JavaScript",
+  "TypeScript",
+  "Python",
+  "Go",
+  "Rust",
+  "SQL",
+  "Bash",
+  "Java",
+  "C",
+  "C++",
+  "HTML",
+  "CSS",
+  "JSON",
+  "PHP",
+  "Ruby",
+  "Swift",
+  "Kotlin",
+]
 
 export function SnippetForm({
   initial,
@@ -29,6 +48,26 @@ export function SnippetForm({
   const [language, setLanguage] = useState(initial?.language ?? "")
   const [tags, setTags] = useState((initial?.tags ?? []).join(", "))
   const [code, setCode] = useState(initial?.code ?? "")
+  const [autoDetected, setAutoDetected] = useState(false)
+  const [userChangedLanguage, setUserChangedLanguage] = useState(!!initial?.language)
+
+  // Auto-detect language when code changes (only if user hasn't manually selected a language)
+  useEffect(() => {
+    if (code && code.trim().length > 10 && !userChangedLanguage) {
+      const detected = detectLanguage(code)
+      if (detected) {
+        setLanguage(detected)
+        setAutoDetected(true)
+      }
+    }
+  }, [code, userChangedLanguage])
+
+  // Reset auto-detection flag when language is manually changed
+  const handleLanguageChange = (value: string) => {
+    setLanguage(value)
+    setUserChangedLanguage(true)
+    setAutoDetected(false)
+  }
 
   return (
     <form
@@ -59,10 +98,15 @@ export function SnippetForm({
           />
         </div>
         <div className="grid gap-1.5">
-          <Label>Language</Label>
-          <Select value={language} onValueChange={setLanguage}>
-            <SelectTrigger className="bg-muted/40 border-border focus:ring-2 focus:ring-primary" required>
-              <SelectValue placeholder="Select language" />
+          <Label className="flex items-center gap-2">
+            Language
+            {autoDetected && (
+              <span className="text-xs text-primary font-medium animate-pulse">Auto-detected</span>
+            )}
+          </Label>
+          <Select value={language} onValueChange={handleLanguageChange} required>
+            <SelectTrigger className="bg-muted/40 border-border focus:ring-2 focus:ring-primary transition-all">
+              <SelectValue placeholder="Auto-detect or select language" />
             </SelectTrigger>
             <SelectContent className="bg-card border-border">
               {LANGUAGES.map((l) => (
@@ -72,6 +116,11 @@ export function SnippetForm({
               ))}
             </SelectContent>
           </Select>
+          {code && !language && code.trim().length > 0 && (
+            <p className="text-xs text-muted-foreground animate-pulse">
+              Detecting language...
+            </p>
+          )}
         </div>
       </div>
 
@@ -101,11 +150,16 @@ export function SnippetForm({
       <div className="flex items-center gap-2">
         <Button
           type="submit"
-          className="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
+          className="bg-gradient-to-r from-primary to-primary/80 text-primary-foreground hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
         >
           Save
         </Button>
-        <Button type="button" variant="secondary" onClick={onCancel} className="bg-secondary text-secondary-foreground">
+        <Button 
+          type="button" 
+          variant="secondary" 
+          onClick={onCancel} 
+          className="bg-secondary text-secondary-foreground hover:bg-secondary/80 transition-all duration-200 hover:scale-105"
+        >
           Cancel
         </Button>
       </div>

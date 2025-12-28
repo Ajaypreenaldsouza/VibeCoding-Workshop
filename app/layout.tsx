@@ -9,7 +9,6 @@ import { Suspense } from "react"
 export const metadata: Metadata = {
   title: "Code Snippet Manager",
   description: "Dark, developer-centric snippet manager",
-  generator: "v0.app",
 }
 
 const inter = Inter({

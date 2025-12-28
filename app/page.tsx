@@ -1,13 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useMemo, useState, useEffect } from "react"
 import { Sidebar } from "@/components/app/sidebar"
 import { Button } from "@/components/ui/button"
 import { SnippetCard, type Snippet } from "@/components/snippets/snippet-card"
 import { SearchFilter } from "@/components/snippets/search-filter"
 import { Separator } from "@/components/ui/separator"
 import { useToast } from "@/hooks/use-toast"
+import { loadSnippets, saveSnippets, updateSnippet, deleteSnippet as deleteSnippetStorage } from "@/lib/storage"
 
 const INITIAL_SNIPPETS: Snippet[] = [
   {
@@ -57,11 +59,26 @@ LIMIT 10;`,
 ]
 
 export default function DashboardPage() {
-  const [snippets, setSnippets] = useState<Snippet[]>(INITIAL_SNIPPETS)
+  const router = useRouter()
+  const [snippets, setSnippets] = useState<Snippet[]>([])
   const [query, setQuery] = useState("")
   const [language, setLanguage] = useState("")
+  const [mounted, setMounted] = useState(false)
 
   const { toast } = useToast()
+
+  // Load snippets from localStorage on mount
+  useEffect(() => {
+    setMounted(true)
+    const stored = loadSnippets()
+    if (stored.length === 0) {
+      // Initialize with default snippets if storage is empty
+      saveSnippets(INITIAL_SNIPPETS)
+      setSnippets(INITIAL_SNIPPETS)
+    } else {
+      setSnippets(stored)
+    }
+  }, [])
 
   const languages = useMemo(() => Array.from(new Set(snippets.map((s) => s.language))).sort(), [snippets])
 
@@ -69,18 +86,50 @@ export default function DashboardPage() {
     const q = query.toLowerCase()
     return snippets.filter((s) => {
       const matchesQuery = !q || s.title.toLowerCase().includes(q) || s.tags.some((t) => t.toLowerCase().includes(q))
-      const matchesLang = !language || s.language === language
+      const matchesLang = !language || language === "all" || s.language === language
       return matchesQuery && matchesLang
     })
   }, [snippets, query, language])
 
   function toggleFavorite(id: string) {
-    setSnippets((list) => list.map((s) => (s.id === id ? { ...s, favorite: !s.favorite } : s)))
+    const updated = updateSnippet(id, { favorite: !snippets.find((s) => s.id === id)?.favorite })
+    if (updated) {
+      setSnippets(loadSnippets())
+      toast({
+        title: updated.favorite ? "Added to favorites" : "Removed from favorites",
+      })
+    }
   }
 
   function deleteSnippet(id: string) {
-    setSnippets((list) => list.filter((s) => s.id !== id))
-    toast({ title: "Snippet deleted" })
+    if (deleteSnippetStorage(id)) {
+      setSnippets(loadSnippets())
+      toast({ title: "Snippet deleted" })
+    } else {
+      toast({
+        title: "Failed to delete snippet",
+        variant: "destructive",
+      })
+    }
+  }
+
+  function handleEdit(id: string) {
+    router.push(`/snippets/${id}/edit`)
+  }
+
+  function handleView(id: string) {
+    router.push(`/snippets/${id}`)
+  }
+
+  if (!mounted) {
+    return (
+      <div className="grid md:grid-cols-[240px_1fr] min-h-dvh">
+        <Sidebar />
+        <main className="p-4 md:p-6 flex items-center justify-center">
+          <p className="text-foreground/60">Loading...</p>
+        </main>
+      </div>
+    )
   }
 
   return (
@@ -88,13 +137,15 @@ export default function DashboardPage() {
       <Sidebar />
       <main className="p-4 md:p-6">
         <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-balance text-xl font-semibold text-foreground">My Snippets</h1>
+          <div className="space-y-1">
+            <h1 className="text-balance text-2xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
+              My Snippets
+            </h1>
             <p className="text-sm text-foreground/70">Manage, search, and reuse your code efficiently.</p>
           </div>
           <div className="flex items-center gap-2">
             <Link href="/snippets/new">
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background">
+              <Button className="bg-gradient-to-r from-primary to-primary/80 text-primary-foreground hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all duration-200 hover:scale-105 focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background">
                 Add Snippet
               </Button>
             </Link>
@@ -119,13 +170,15 @@ export default function DashboardPage() {
               snippet={s}
               onToggleFavorite={toggleFavorite}
               onDelete={deleteSnippet}
-              onView={(id) => console.log("[v0] View snippet", id)}
-              onEdit={(id) => console.log("[v0] Edit snippet", id)}
+              onView={handleView}
+              onEdit={handleEdit}
             />
           ))}
           {filtered.length === 0 && (
             <div className="col-span-full rounded-lg border border-dashed border-border p-6 text-center text-foreground/60">
-              No snippets match your filters.
+              {snippets.length === 0
+                ? "No snippets yet. Create your first snippet!"
+                : "No snippets match your filters."}
             </div>
           )}
         </section>
